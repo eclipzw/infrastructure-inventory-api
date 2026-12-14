@@ -1,0 +1,37 @@
+name: API Integration Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Configure test environment
+        run: |
+          python -c "import secrets; print('POSTGRES_PASSWORD='+secrets.token_hex(24))" > .env
+
+      - name: Start infrastructure
+        run: docker compose up -d --build --wait
+
+      - name: Run integration tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop test infrastructure
+        if: always()
+        run: docker compose down -v
